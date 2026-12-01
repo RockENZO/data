@@ -94,6 +94,17 @@ def relative_source(value):
     return path.as_posix()
 
 
+class LFRecordWriter:
+    """Keep LF record endings while the CSV dialect quotes both CR and LF."""
+
+    def __init__(self, stream):
+        self.stream = stream
+
+    def write(self, record):
+        # csv.writer supplies a complete record ending in its configured CRLF.
+        self.stream.write(record[:-2] + '\n')
+
+
 def build(input_path, output_dir):
     input_path, output_dir = Path(input_path), Path(output_dir)
     if output_dir.exists() and any(output_dir.iterdir()):
@@ -107,7 +118,7 @@ def build(input_path, output_dir):
     with tempfile.TemporaryDirectory(dir=output_dir) as staging:
         staging = Path(staging)
         with (staging / 'final_fraud_detection_dataset.csv').open('w', encoding='utf-8', newline='') as final, (staging / 'provenance.jsonl').open('w', encoding='utf-8') as provenance:
-            writer = csv.DictWriter(final, fieldnames=COLUMNS, lineterminator='\n')
+            writer = csv.DictWriter(LFRecordWriter(final), fieldnames=COLUMNS, lineterminator='\r\n')
             writer.writeheader()
             for number, row in read_rows(input_path, provenance=True, snapshot=input_bytes):
                 input_rows += 1
