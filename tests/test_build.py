@@ -136,6 +136,22 @@ class CsvSyntaxTests(unittest.TestCase):
             self.assertEqual(provenance['original_label'], '')
             self.assertEqual(audit(source)['total_samples'], 1)
 
+    def test_bare_carriage_return_roundtrips_with_lf_record_endings(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            message = 'first line\rsecond line'
+            source = BuildTests().fixture(root, [(message, '0', 'legitimate'), ('normal', '0', 'legitimate')])
+            build(source, root / 'out')
+            final = root / 'out/final_fraud_detection_dataset.csv'
+            self.assertEqual(final.read_bytes(),
+                             b'text,binary_label,detailed_category,data_type\n'
+                             b'"first line\rsecond line",0,legitimate,email\n'
+                             b'normal,0,legitimate,email\n')
+            with final.open(encoding='utf-8', newline='') as stream:
+                self.assertEqual([row['text'] for row in csv.DictReader(stream, strict=True)],
+                                 [message, 'normal'])
+            self.assertEqual(audit(final)['total_samples'], 2)
+
     def test_valid_escaped_quotes_and_multiline_fields_are_preserved(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
