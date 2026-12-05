@@ -100,6 +100,18 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(relative_source('/Users/old/data/source/messages.csv'),
                          'source/messages.csv')
 
+    def test_repository_relative_provenance_keeps_nested_data_directory(self):
+        # `corrected_fraud_detection_processor.py --data-dir .` records
+        # repository-relative paths; the synthetic source lives under `.../data/`.
+        synthetic = ('Synthetic-Data-for-Scam-Detection-Leveraging-LLMs-to-Train-'
+                     'Deep-Learning-Models-main/data/single-agent-scam-dialogue_train.csv')
+        self.assertEqual(relative_source(synthetic), synthetic)
+        self.assertEqual(relative_source(synthetic.replace('/', '\\')), synthetic)
+        self.assertEqual(relative_source('/Users/admin/Downloads/data/' + synthetic), synthetic)
+        for value in ['source/data/../../secret.csv', 'Synthetic/data/../../secret.csv']:
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'relative'):
+                relative_source(value)
+
 class CsvSyntaxTests(unittest.TestCase):
     def test_malformed_quotes_fail_build_and_audit_without_publication(self):
         header = 'text,binary_label,detailed_category,data_type,dataset,source_file\n'
