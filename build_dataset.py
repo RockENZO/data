@@ -83,10 +83,12 @@ def validate_label(row, number):
 
 
 def relative_source(value):
-    # Historical corrected CSV stored machine-specific absolute paths.
+    # Historical corrected CSV stored machine-specific absolute paths. Strip that
+    # prefix only from absolute paths: repository-relative paths may contain a
+    # nested `data/` directory (the synthetic dialogue source) that must be kept.
     normalized = value.replace('\\', '/')
     marker = '/data/'
-    if marker in normalized:
+    if (normalized.startswith('/') or PureWindowsPath(normalized).drive) and marker in normalized:
         normalized = normalized.split(marker, 1)[1]
     path = Path(normalized)
     if not normalized.strip() or path == Path('.') or path.is_absolute() or PureWindowsPath(normalized).drive or '..' in path.parts:
