@@ -128,6 +128,9 @@ def build(input_path, output_dir):
                 if not row['text'].strip():
                     empty += 1
                     continue
+                if not row['dataset'].strip() or not row['source_file'].strip():
+                    raise ValueError(f'Missing provenance at record {number}')
+                source_file = relative_source(row['source_file'])
                 sample_id = hashlib.sha256(row['text'].encode('utf-8')).hexdigest()
                 identity = tuple(row[key] for key in COLUMNS[1:])
                 if sample_id in seen:
@@ -136,11 +139,9 @@ def build(input_path, output_dir):
                     duplicates += 1
                     continue
                 seen[sample_id] = identity
-                if not row['dataset'].strip() or not row['source_file'].strip():
-                    raise ValueError(f'Missing provenance at record {number}')
                 writer.writerow({key: row[key] for key in COLUMNS})
                 provenance.write(json.dumps({'row_index': len(seen)-1, 'sample_id': sample_id,
-                    'dataset': row['dataset'], 'source_file': relative_source(row['source_file']),
+                    'dataset': row['dataset'], 'source_file': source_file,
                     'source_record_in_corrected_csv': number-1,
                     'original_label': row.get('original_label'), 'original_type': row.get('original_type')}, ensure_ascii=False, sort_keys=True) + '\n')
                 categories[row['detailed_category']] += 1
