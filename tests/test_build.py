@@ -29,6 +29,26 @@ class BuildTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'empty'):
                 build(source, root/'a')
 
+    def test_duplicate_nonempty_records_still_require_provenance(self):
+        for missing in ('dataset', 'source_file'):
+            with self.subTest(missing=missing), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                source = self.fixture(root, [('same', '0', 'legitimate')] * 2)
+                with source.open(newline='') as stream:
+                    reader = csv.DictReader(stream)
+                    fields = reader.fieldnames
+                    rows = list(reader)
+                rows[1][missing] = ' '
+                with source.open('w', newline='') as stream:
+                    writer = csv.DictWriter(stream, fieldnames=fields)
+                    writer.writeheader()
+                    writer.writerows(rows)
+
+                output = root / 'out'
+                with self.assertRaisesRegex(ValueError, 'Missing provenance at record 3'):
+                    build(source, output)
+                self.assertEqual(list(output.iterdir()), [])
+
     def test_conflicting_duplicate_rejects_entire_build(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
