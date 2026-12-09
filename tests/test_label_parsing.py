@@ -1,20 +1,25 @@
+"""Raw-label parsing in the legacy ingestion recipe (optional pandas/NumPy stack)."""
+import importlib.util
 import tempfile
 import unittest
 from pathlib import Path
 
-import numpy as np
-
-from corrected_fraud_detection_processor import CorrectedFraudDataProcessor
+HAS_RAW_DEPS = bool(importlib.util.find_spec('pandas') and importlib.util.find_spec('numpy'))
 
 
 def categorize(label, type_='', dataset='scam_dialogue_x'):
+    from corrected_fraud_detection_processor import CorrectedFraudDataProcessor
+
     processor = CorrectedFraudDataProcessor('.')
     info = {'label': label, 'type': type_, 'source_file': 'x.csv', 'dataset': dataset}
     return processor.categorize_fraud_type(info, dataset)[:2], processor.correction_stats
 
 
+@unittest.skipUnless(HAS_RAW_DEPS, 'optional raw-ingestion pandas/NumPy dependencies')
 class LabelParsingTests(unittest.TestCase):
     def test_numeric_fraud_labels_are_fraud(self):
+        import numpy as np
+
         # pandas yields 1.0 when a label column has a blank cell and np.int64
         # otherwise; both used to fall through to "legitimate".
         for label in (1, '1', 1.0, np.int64(1), np.float64(1.0), True, 'Spam'):
@@ -23,6 +28,8 @@ class LabelParsingTests(unittest.TestCase):
                 self.assertEqual(binary, 1)
 
     def test_numeric_legitimate_labels_are_legitimate(self):
+        import numpy as np
+
         for label in (0, '0', 0.0, np.int64(0), False, 'ham'):
             with self.subTest(label=label):
                 (category, binary), stats = categorize(label)
@@ -53,6 +60,8 @@ class LabelParsingTests(unittest.TestCase):
                 '"See you at 3pm",,appointment\n',
                 encoding='utf-8',
             )
+            from corrected_fraud_detection_processor import CorrectedFraudDataProcessor
+
             processor = CorrectedFraudDataProcessor(tmp)
             with self.assertLogs('corrected_fraud_detection_processor', 'WARNING'):
                 processor.process_dialogue_datasets()
