@@ -24,6 +24,8 @@ from pathlib import Path
 from typing import List, Dict, Any, Optional, Tuple
 import warnings
 from collections import defaultdict, Counter
+import math
+import numbers
 
 # Suppress warnings for cleaner output
 warnings.filterwarnings('ignore')
@@ -34,6 +36,29 @@ logging.basicConfig(
     format='%(asctime)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+
+
+def _text(value) -> str:
+    """String fields from CSV rows may be NaN floats when the cell is blank."""
+    return value if isinstance(value, str) else ''
+
+
+def _label_text(label) -> Optional[str]:
+    """Normalise a raw label to lower-case text, or None when it is missing.
+
+    pandas yields floats (1.0) for label columns with blank cells and NumPy
+    integers (np.int64) rather than Python ints, so numeric labels are mapped
+    to '0'/'1'-style text before matching.
+    """
+    if isinstance(label, str):
+        return label.lower().strip()
+    if isinstance(label, (bool, numbers.Integral)):
+        return str(int(label))
+    if isinstance(label, numbers.Real):
+        value = float(label)
+        if math.isfinite(value) and value.is_integer():
+            return str(int(value))
+    return None
 
 class CorrectedFraudDataProcessor:
     """Corrected processor for creating properly labeled multi-class fraud detection datasets."""
@@ -142,21 +167,27 @@ class CorrectedFraudDataProcessor:
         """
         # Extract label fields
         original_label = label_info.get('label', 0)
-        scam_type = label_info.get('type', '').lower().strip()
-        source_file = label_info.get('source_file', '').lower()
-        dataset = label_info.get('dataset', '').lower()
+        # pandas gives NaN (a float) for blank cells; treat those as empty text.
+        scam_type = _text(label_info.get('type')).lower().strip()
+        source_file = _text(label_info.get('source_file')).lower()
+        dataset = _text(label_info.get('dataset')).lower()
         
         # Determine binary label first
         binary_label = 0  # Default to legitimate
         confidence = "high"
         
         # Check explicit binary labels
-        if isinstance(original_label, (int, str)):
-            label_str = str(original_label).lower().strip()
-            if label_str in ['1', 'true', 'spam', 'scam', 'fraud', 'phishing', 'deceptive']:
-                binary_label = 1
-            elif label_str in ['0', 'false', 'ham', 'legitimate', 'not_spam', 'truthful']:
-                binary_label = 0
+        label_str = _label_text(original_label)
+        if label_str in ['1', 'true', 'spam', 'scam', 'fraud', 'phishing', 'deceptive']:
+            binary_label = 1
+        elif label_str in ['0', 'false', 'ham', 'legitimate', 'not_spam', 'truthful']:
+            binary_label = 0
+        elif 'popupdb' not in dataset_type.lower():
+            # Still defaults to legitimate, but is counted in the report and logged
+            # instead of passing silently.
+            self.correction_stats['unrecognized_label_defaulted_legitimate'] += 1
+            logger.warning('Unrecognized label %r in %s; defaulting to legitimate',
+                           original_label, dataset_type)
         
         # Special handling for PopupDB (all entries are malicious)
         if 'popupdb' in dataset_type.lower():
