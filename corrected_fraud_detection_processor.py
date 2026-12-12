@@ -60,6 +60,20 @@ def _label_text(label) -> Optional[str]:
             return str(int(value))
     return None
 
+# Email exports often have both `subject` and `body`. Taking the first column
+# whose name matched any text keyword picked `subject` and dropped the body, so
+# the message content is the subject (when present) followed by the first
+# full-text column, chosen by keyword priority rather than column order.
+_EMAIL_BODY_KEYWORDS = ('body', 'text', 'message', 'content', 'email')
+
+
+def _email_text_columns(columns) -> List[str]:
+    names = {col: str(col).lower() for col in columns}
+    subject = next((col for col in columns if 'subject' in names[col]), None)
+    body = next((col for keyword in _EMAIL_BODY_KEYWORDS for col in columns
+                 if col != subject and keyword in names[col]), None)
+    return [col for col in (subject, body) if col is not None]
+
 class CorrectedFraudDataProcessor:
     """Corrected processor for creating properly labeled multi-class fraud detection datasets."""
     
@@ -512,22 +526,22 @@ class CorrectedFraudDataProcessor:
                     continue
                 
                 # Try to identify text and label columns
-                text_cols = [col for col in df.columns if any(keyword in col.lower() 
-                            for keyword in ['text', 'email', 'body', 'message', 'content', 'subject'])]
-                label_cols = [col for col in df.columns if any(keyword in col.lower() 
+                text_cols = _email_text_columns(df.columns)
+                label_cols = [col for col in df.columns if any(keyword in col.lower()
                              for keyword in ['label', 'class', 'spam', 'phishing', 'target'])]
-                
+
                 if not text_cols:
                     text_cols = [df.columns[0]]
                 if not label_cols and len(df.columns) > 1:
                     label_cols = [df.columns[-1]]
-                
+
                 if text_cols and label_cols:
-                    text_col = text_cols[0]
                     label_col = label_cols[0]
-                    
+
                     for _, row in df.iterrows():
-                        if pd.notna(row.get(text_col)):
+                        parts = [row.get(col) for col in text_cols]
+                        parts = [str(part) for part in parts if pd.notna(part) and str(part).strip()]
+                        if parts:
                             label_info = {
                                 'label': row.get(label_col, 0),
                                 'type': 'phishing',
@@ -540,7 +554,7 @@ class CorrectedFraudDataProcessor:
                             )
                             
                             self.combined_data.append({
-                                'text': self.clean_text(row[text_col]),
+                                'text': self.clean_text('\n\n'.join(parts)),
                                 'binary_label': binary_label,
                                 'detailed_category': detailed_category,
                                 'dataset': f'phishing_{csv_file.stem}',
