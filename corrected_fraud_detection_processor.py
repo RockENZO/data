@@ -421,9 +421,14 @@ class CorrectedFraudDataProcessor:
         """Process spam datasets."""
         logger.info("Processing spam datasets...")
         
-        # Process main spam.csv
-        spam_csv = self.data_dir / "spam.csv"
-        if spam_csv.exists():
+        # Process main spam.csv. The repository keeps it in `spam data/`; the
+        # historical processor read it from the data root. Looking only at the root
+        # silently dropped the whole spam_main source under `--data-dir .`.
+        spam_csv = next((path for path in (self.data_dir / "spam data" / "spam.csv",
+                                           self.data_dir / "spam.csv") if path.exists()), None)
+        if spam_csv is None:
+            logger.warning("spam.csv not found in 'spam data/' or the data directory, skipping...")
+        else:
             try:
                 for encoding in ['utf-8', 'latin-1', 'cp1252']:
                     try:
