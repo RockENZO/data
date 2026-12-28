@@ -62,6 +62,12 @@ After the verified rebuild above, run this read-only check before choosing a spl
 python audit_holdout.py --holdout phishing_Enron
 ```
 
+The [Enron audit](reports/enron_holdout.json) on the reviewed rebuild found
+332 shared normalized texts affecting 332 of 23,485 holdout rows and 368 of
+171,428 candidate training rows. The holdout covers only legitimate and
+phishing examples. Review or group shared texts before using this split.
+CI compares the complete report on Python 3.12 (Unicode 15.0.0).
+
 Use exact keys from `source_datasets` in [the reviewed manifest](reports/verified_build.json).
 Repeat `--holdout` for related sources. All other datasets form the proposed training
 partition. The tool verifies both artifact hashes against that checked-in reference,
