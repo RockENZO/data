@@ -1,0 +1,52 @@
+{
+  "categories": {
+    "job_scam": {
+      "holdout": 0,
+      "train": 599
+    },
+    "legitimate": {
+      "holdout": 12645,
+      "train": 89072
+    },
+    "phishing": {
+      "holdout": 10840,
+      "train": 61017
+    },
+    "popup_scam": {
+      "holdout": 0,
+      "train": 11333
+    },
+    "refund_scam": {
+      "holdout": 0,
+      "train": 604
+    },
+    "reward_scam": {
+      "holdout": 0,
+      "train": 606
+    },
+    "sms_spam": {
+      "holdout": 0,
+      "train": 6988
+    },
+    "ssn_scam": {
+      "holdout": 0,
+      "train": 604
+    },
+    "tech_support_scam": {
+      "holdout": 0,
+      "train": 605
+    }
+  },
+  "held_out": [
+    "phishing_Enron"
+  ],
+  "holdout_categories_unseen_in_train": [],
+  "holdout_rows": 23485,
+  "holdout_rows_with_overlap": 332,
+  "output_sha256": "453de8f230994ce29eae4ce2a9a94a7ced6f6e7f7176b38a1ad813bbfacd2794",
+  "provenance_sha256": "51b85b7b0a33ead373357290326d5e5969d1cd89a010225e5fc75d669111ae0b",
+  "shared_normalized_texts": 332,
+  "train_rows": 171428,
+  "train_rows_with_overlap": 368,
+  "unicode_version": "15.0.0"
+}

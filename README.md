@@ -54,6 +54,38 @@ Raw ingestion is a separate recipe: upstream source files, processors and depend
 | ssn_scam | 604 |
 | job_scam | 599 |
 
+## Audit a proposed source holdout
+
+After the verified rebuild above, run this read-only check before choosing a split:
+
+```bash
+python audit_holdout.py --holdout phishing_Enron
+```
+
+The [Enron audit](reports/enron_holdout.json) on the reviewed rebuild found
+332 shared normalized texts affecting 332 of 23,485 holdout rows and 368 of
+171,428 candidate training rows. The holdout covers only legitimate and
+phishing examples. Review or group shared texts before using this split.
+CI compares the complete report on Python 3.12 (Unicode 15.0.0).
+
+Use exact keys from `source_datasets` in [the reviewed manifest](reports/verified_build.json).
+Repeat `--holdout` for related sources. All other datasets form the proposed training
+partition. The tool verifies both artifact hashes against that checked-in reference,
+aligns each sidecar record by index and text digest, and checks source totals.
+Use `--directory` to select another copy of the same build.
+
+The JSON report shows category support on each side and any holdout categories
+absent from training. It counts distinct shared text keys and affected rows on
+each side separately. Keys use Unicode NFKC, case folding and collapsed whitespace
+in that order. Multiple rows may share one key. No message text or individual
+keys are exported. Record the reported Unicode version for comparisons.
+
+Exit 0 means the report was produced. Add `--fail-on-overlap` to return 1 after
+printing a report with shared keys. Invalid inputs return 2. Inspect overlaps
+before training. Normalization may conflate different messages or miss related
+templates. This diagnostic neither changes the corpus nor establishes split
+independence or model performance.
+
 ## Evaluation and limitations
 
 - Keep provenance out of model features; retain it for audits and split design. The corrected input already dropped duplicate records, so alternate source attribution cannot be reconstructed from this input.

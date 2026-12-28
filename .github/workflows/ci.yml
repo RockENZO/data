@@ -30,3 +30,7 @@ jobs:
       - run: git lfs pull --include='corrected_fraud_detection_dataset.csv,final_fraud_detection_dataset.csv'
       - run: python build_dataset.py --output-dir artifacts/verified
       - run: python tests/verify_published.py
+      - name: Audit source overlap on the reviewed corpus
+        run: |
+          python audit_holdout.py --holdout phishing_Enron > "$RUNNER_TEMP/enron.json"
+          diff -u reports/enron_holdout.json "$RUNNER_TEMP/enron.json"
