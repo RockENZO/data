@@ -79,3 +79,27 @@ class HoldoutTests(unittest.TestCase):
             audit.main()
         self.assertEqual(caught.exception.code, 1)
         self.assertEqual(json.loads(output.getvalue())['shared_normalized_texts'], 1)
+
+    def test_freeze_keeps_holdout_and_excludes_every_matching_train_row(self):
+        report = audit.audit_holdout(self.directory, ['a'], freeze=True)
+        split = report.pop('split')
+        self.assertEqual(report, audit.audit_holdout(self.directory, ['a']))
+        self.assertEqual(split['row_indices'], {'train': [3], 'holdout': [0], 'excluded': [1, 2]})
+        self.assertEqual(split['counts'], {'train': 1, 'holdout': 1, 'excluded': 2})
+        self.assertEqual(split['categories']['phishing']['excluded'], 2)
+        self.assertNotIn('only', json.dumps(split).lower())
+
+    def test_freeze_rejects_empty_effective_training(self):
+        with self.assertRaisesRegex(ValueError, 'Empty partition'):
+            audit.audit_holdout(self.directory, ['b', 'c'], freeze=True)
+
+    def test_recompute_unseen_after_quarantine(self):
+        split = audit.freeze_split([(True, 1, 'phishing'), (False, 1, 'phishing'),
+                                    (False, 2, 'legitimate')], {1})
+        self.assertEqual(split['holdout_categories_unseen_in_train'], ['phishing'])
+
+    def test_freeze_no_overlap(self):
+        first = audit.audit_holdout(self.directory, ['a', 'b'], freeze=True)
+        second = audit.audit_holdout(self.directory, ['b', 'a', 'b'], freeze=True)
+        self.assertEqual(first, second)
+        self.assertEqual(first['split']['row_indices'], {'train': [3], 'holdout': [0, 1, 2], 'excluded': []})

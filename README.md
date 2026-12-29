@@ -86,6 +86,28 @@ before training. Normalization may conflate different messages or miss related
 templates. This diagnostic neither changes the corpus nor establishes split
 independence or model performance.
 
+### Freeze a source split
+
+After rebuilding, use Python 3.12 for the same Unicode tables as the Enron audit:
+
+```sh
+python audit_holdout.py --holdout phishing_Enron --freeze > artifacts/enron-split.json
+```
+
+Use the file only after exit 0. Check both SHA-256 values against your CSV and
+sidecar before applying `split.row_indices`. Indices count parsed CSV records
+from zero after the header, including multiline messages as one record.
+Use only `train` for fitting and `holdout` for evaluation. Keep `excluded` out
+of both. The policy preserves every held-out row and excludes all matching
+training rows regardless of label. An empty resulting partition fails with exit 2.
+
+Top-level counts still describe the original proposal. Read `split.counts`,
+`split.categories` and `split.holdout_categories_unseen_in_train` for effective
+support. Save the manifest with the experiment. Freezing adds linear storage
+for row assignments and one linear pass over them. It does not remove duplicates
+within a partition or detect paraphrases. Use `--fail-on-overlap` separately
+to enforce zero overlap in the original proposal.
+
 ## Evaluation and limitations
 
 - Keep provenance out of model features; retain it for audits and split design. The corrected input already dropped duplicate records, so alternate source attribution cannot be reconstructed from this input.

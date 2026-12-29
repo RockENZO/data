@@ -25,7 +25,7 @@ def snapshot(path, digest):
     return content
 
 
-def audit_holdout(directory, held_out):
+def audit_holdout(directory, held_out, *, freeze=False):
     expected = json.loads(REVIEWED.read_text(encoding='utf-8'))
     sources = expected['source_datasets']
     held_out = set(held_out)
@@ -38,6 +38,7 @@ def audit_holdout(directory, held_out):
     observed = Counter()
     train, test = Counter(), Counter()
     train_keys, test_keys = Counter(), Counter()
+    records = []
     for index, (record, line) in enumerate(zip_longest(rows, io.BytesIO(sidecar))):
         if record is None or line is None:
             raise ValueError('CSV and provenance lengths differ')
@@ -54,11 +55,14 @@ def audit_holdout(directory, held_out):
         observed[source] += 1
         counts, keys = (test, test_keys) if source in held_out else (train, train_keys)
         counts[row['detailed_category']] += 1
-        keys[fingerprint(row['text'])] += 1
+        key = fingerprint(row['text'])
+        keys[key] += 1
+        if freeze:
+            records.append((source in held_out, key, row['detailed_category']))
     if observed != sources or observed.total() != expected['total_samples']:
         raise ValueError('Source counts differ from the reviewed build')
     shared = train_keys.keys() & test_keys.keys()
-    return {
+    report = {
         'held_out': sorted(held_out),
         'output_sha256': expected['output_sha256'],
         'provenance_sha256': expected['provenance_sha256'],
@@ -70,16 +74,43 @@ def audit_holdout(directory, held_out):
         'train_rows_with_overlap': sum(train_keys[k] for k in shared),
         'holdout_rows_with_overlap': sum(test_keys[k] for k in shared),
     }
+    if freeze:
+        report['split'] = freeze_split(records, shared)
+    return report
+
+
+def freeze_split(records, shared):
+    """Preserve the complete holdout. Quarantine every matching training row."""
+    indices = {'train': [], 'holdout': [], 'excluded': []}
+    categories = {c: dict.fromkeys(indices, 0) for c in CATEGORIES}
+    for index, (in_holdout, key, category) in enumerate(records):
+        partition = 'holdout' if in_holdout else 'excluded' if key in shared else 'train'
+        indices[partition].append(index)
+        categories[category][partition] += 1
+    if not indices['train'] or not indices['holdout']:
+        raise ValueError('Empty partition after removing overlap')
+    return {
+        'policy': 'holdout-first-nfkc-casefold-whitespace-v1',
+        'row_indices': indices,
+        'counts': {name: len(rows) for name, rows in indices.items()},
+        'categories': categories,
+        'holdout_categories_unseen_in_train': sorted(
+            c for c, counts in categories.items() if counts['holdout'] and not counts['train']
+        ),
+    }
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--directory', type=Path, default=Path('artifacts/verified'))
     parser.add_argument('--holdout', action='append', required=True, help='Exact dataset name (repeatable)')
-    parser.add_argument('--fail-on-overlap', action='store_true')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--freeze', action='store_true',
+                      help='Include zero-based split indices excluding training overlaps')
+    mode.add_argument('--fail-on-overlap', action='store_true')
     args = parser.parse_args()
     try:
-        report = audit_holdout(args.directory, args.holdout)
+        report = audit_holdout(args.directory, args.holdout, freeze=args.freeze)
     except (OSError, KeyError, ValueError) as error:
         parser.exit(2, f'Audit failed: {error}\n')
     print(json.dumps(report, indent=2, sort_keys=True))
