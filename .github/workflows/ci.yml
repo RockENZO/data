@@ -34,3 +34,7 @@ jobs:
         run: |
           python audit_holdout.py --holdout phishing_Enron > "$RUNNER_TEMP/enron.json"
           diff -u reports/enron_holdout.json "$RUNNER_TEMP/enron.json"
+      - name: Check frozen Enron assignments against CSV and provenance
+        run: |
+          python audit_holdout.py --holdout phishing_Enron --freeze > "$RUNNER_TEMP/split.json"
+          python tests/check_split.py "$RUNNER_TEMP/split.json"
