@@ -108,6 +108,35 @@ for row assignments and one linear pass over them. It does not remove duplicates
 within a partition or detect paraphrases. Use `--fail-on-overlap` separately
 to enforce zero overlap in the original proposal.
 
+### Score a frozen holdout
+
+Use the original manifest from the command above. Run the training-majority
+control first, then supply your own UTF-8 CSV for comparison:
+
+```sh
+python score_holdout.py --holdout phishing_Enron --manifest artifacts/enron-split.json --train-majority
+python score_holdout.py --holdout phishing_Enron --manifest artifacts/enron-split.json --predictions artifacts/predictions.csv
+```
+
+Use the exact header `row_index,sample_id,prediction`. Copy the zero-based
+index and lowercase text SHA-256 from the corresponding provenance record.
+Supply one exact detailed category per held-out row in any order. Never feed
+identifiers or provenance into the classifier. Keep predictions local.
+
+The scorer regenerates the split from the reviewed artifacts and requested
+sources (repeat `--holdout` as needed). The manifest must match the CLI output
+including formatting and Unicode version, allowing CRLF. Missing, duplicated,
+misaligned or non-holdout predictions and unknown categories fail with exit 2.
+This cannot detect training on leaked data or verify how predictions were made.
+
+The control always predicts the largest remaining training category, breaking
+ties by order in `build_dataset.CATEGORIES`. Compare reports on the same
+`manifest_sha256_lf`. The matrix uses actual rows and predicted columns.
+Per-class F1 is twice the true positives divided by support plus predicted
+count. Undefined ratios are null. Macro F1 averages only labels present in
+the ground truth, including zero F1 for completely missed classes. Enron
+supports just two categories. Its score cannot summarize all nine classes.
+
 ## Evaluation and limitations
 
 - Keep provenance out of model features; retain it for audits and split design. The corrected input already dropped duplicate records, so alternate source attribution cannot be reconstructed from this input.

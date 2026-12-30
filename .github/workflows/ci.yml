@@ -38,3 +38,16 @@ jobs:
         run: |
           python audit_holdout.py --holdout phishing_Enron --freeze > "$RUNNER_TEMP/split.json"
           python tests/check_split.py "$RUNNER_TEMP/split.json"
+      - name: Score the training-majority control on the reviewed holdout
+        run: |
+          python score_holdout.py --holdout phishing_Enron --manifest "$RUNNER_TEMP/split.json" --train-majority > "$RUNNER_TEMP/control.json"
+          python - "$RUNNER_TEMP/control.json" <<'PY'
+          import json, sys
+          with open(sys.argv[1]) as stream:
+              result = json.load(stream)
+          assert result['source'] == {'mode': 'train-majority', 'label': 'legitimate'}
+          assert result['rows'] == 23485 and result['accuracy'] == 12645 / 23485
+          assert result['macro_labels'] == ['legitimate', 'phishing']
+          assert result['macro_f1_supported'] == 12645 / (23485 + 12645)
+          print(result['accuracy'], result['macro_f1_supported'])
+          PY
